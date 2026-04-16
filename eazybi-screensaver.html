@@ -110,9 +110,9 @@ class Logo {
       else if(s===2){this.x=Math.random()*W;this.y=-200;}else{this.x=Math.random()*W;this.y=H+200;}}
     this.vx=(Math.random()-0.5)*this.speed; this.vy=(Math.random()-0.5)*this.speed;
   }
-  update(){
-    this.drift+=0.0015; this.x+=this.vx+Math.sin(this.drift)*0.2;
-    this.y+=this.vy+Math.cos(this.drift*0.6)*0.15; this.rot+=this.vr;
+  update(dt){
+    this.drift+=0.0015*dt; this.x+=(this.vx+Math.sin(this.drift)*0.2)*dt;
+    this.y+=(this.vy+Math.cos(this.drift*0.6)*0.15)*dt; this.rot+=this.vr*dt;
     if(this.x<-300||this.x>W+300||this.y<-300||this.y>H+300)this.reset(false);
   }
   draw(){
@@ -136,9 +136,9 @@ class Bar {
       else if(s===2){this.x=Math.random()*W;this.y=-60;}else{this.x=Math.random()*W;this.y=H+60;}}
     this.vx=(Math.random()-0.5)*this.speed;this.vy=(Math.random()-0.5)*this.speed;
   }
-  update(){
-    this.drift+=0.002;this.x+=this.vx+Math.sin(this.drift)*0.3;
-    this.y+=this.vy+Math.cos(this.drift*0.7)*0.25;this.rot+=this.vr;
+  update(dt){
+    this.drift+=0.002*dt;this.x+=(this.vx+Math.sin(this.drift)*0.3)*dt;
+    this.y+=(this.vy+Math.cos(this.drift*0.7)*0.25)*dt;this.rot+=this.vr*dt;
     if(this.x<-160||this.x>W+160||this.y<-160||this.y>H+160)this.reset(false);
   }
   draw(){
@@ -174,9 +174,9 @@ class TrendLine {
         phase:Math.random()*Math.PI*2});
     }
   }
-  update(){
+  update(dt){
     for(const p of this.pts){
-      p.phase+=0.004;p.x+=p.vx+Math.sin(p.phase)*0.6;p.y+=p.vy+Math.cos(p.phase*1.2)*0.5;
+      p.phase+=0.004*dt;p.x+=(p.vx+Math.sin(p.phase)*0.6)*dt;p.y+=(p.vy+Math.cos(p.phase*1.2)*0.5)*dt;
       if(p.x<-80)p.x=W+80;if(p.x>W+80)p.x=-80;
       if(p.y<-80)p.y=H+80;if(p.y>H+80)p.y=-80;
     }
@@ -224,7 +224,7 @@ class GridAxis {
     this.speed=0.15+Math.random()*0.3;
     this.dashed=Math.random()>0.4;
   }
-  update(){this.pos+=this.speed;if(this.pos>(this.horiz?H:W)+10)this.pos=-10;}
+  update(dt){this.pos+=this.speed*dt;if(this.pos>(this.horiz?H:W)+10)this.pos=-10;}
   draw(){
     ctx.save();ctx.globalAlpha=this.alpha;ctx.strokeStyle='#ffffff';ctx.lineWidth=0.5;
     if(this.dashed)ctx.setLineDash([6,10]);
@@ -248,9 +248,9 @@ class DataLabel {
     if(init){this.x=Math.random()*W;this.y=Math.random()*H;}
     else{this.x=Math.random()*W;this.y=-30;}
   }
-  update(){
-    this.phase+=0.003;this.x+=this.vx+Math.sin(this.phase)*0.2;
-    this.y+=this.vy+Math.cos(this.phase*0.8)*0.15;
+  update(dt){
+    this.phase+=0.003*dt;this.x+=(this.vx+Math.sin(this.phase)*0.2)*dt;
+    this.y+=(this.vy+Math.cos(this.phase*0.8)*0.15)*dt;
     if(this.y>H+40||this.x<-100||this.x>W+100)this.reset(false);
   }
   draw(){
@@ -280,9 +280,9 @@ class BarCluster {
       else if(s===2){this.x=Math.random()*W;this.y=-100;}else{this.x=Math.random()*W;this.y=H+100;}}
     this.vx=(Math.random()-0.5)*this.speed;this.vy=(Math.random()-0.5)*this.speed;
   }
-  update(){
-    this.drift+=0.002;this.x+=this.vx+Math.sin(this.drift)*0.25;
-    this.y+=this.vy+Math.cos(this.drift*0.6)*0.2;this.rot+=this.vr;
+  update(dt){
+    this.drift+=0.002*dt;this.x+=(this.vx+Math.sin(this.drift)*0.25)*dt;
+    this.y+=(this.vy+Math.cos(this.drift*0.6)*0.2)*dt;this.rot+=this.vr*dt;
     if(this.x<-200||this.x>W+200||this.y<-200||this.y>H+200)this.reset(false);
   }
   draw(){
@@ -305,23 +305,41 @@ const grids=Array.from({length:10},()=>new GridAxis());
 const labels=Array.from({length:20},()=>new DataLabel());
 const logos=Array.from({length:4},()=>new Logo());
 
-function frame(){
+let _rafId = 0;
+let _prevT = 0;
+const _TARGET_FPS = 30;
+const _FRAME_INTERVAL = 1000 / _TARGET_FPS;
+// dt = 1.0 at 120 fps — velocities are tuned to this scale.
+const _BASE = 1000 / 120;
+
+function frame(now){
+  _rafId = requestAnimationFrame(frame);
+  if (!now) now = performance.now();
+  const elapsed = now - _prevT;
+  if (elapsed < _FRAME_INTERVAL) return;
+  const dt = _prevT ? Math.min(elapsed / _BASE, 4) : 1;
+  _prevT = now - (elapsed % _FRAME_INTERVAL);
+
   ctx.globalCompositeOperation='source-over';
-  ctx.fillStyle='rgba(11, 18, 40, 0.1)';
+  ctx.fillStyle=BG;
   ctx.fillRect(0,0,W,H);
-  for(const g of grids){g.update();g.draw();}
-  for(const l of labels){l.update();l.draw();}
-  for(const b of bars){b.update();b.draw();}
-  for(const c of clusters){c.update();c.draw();}
-  for(const lo of logos){lo.update();lo.draw();}
-  for(const tr of trends){tr.update();tr.draw();}
+  for(const g of grids){g.update(dt);g.draw();}
+  for(const l of labels){l.update(dt);l.draw();}
+  for(const b of bars){b.update(dt);b.draw();}
+  for(const c of clusters){c.update(dt);c.draw();}
+  for(const lo of logos){lo.update(dt);lo.draw();}
+  for(const tr of trends){tr.update(dt);tr.draw();}
   t++;
-  requestAnimationFrame(frame);
 }
+
+window.stopScreensaver = function() {
+  cancelAnimationFrame(_rafId);
+  _rafId = 0;
+};
 
 ctx.fillStyle=BG;
 ctx.fillRect(0,0,W,H);
-frame();
+_rafId = requestAnimationFrame(frame);
 </script>
 </body>
 </html>

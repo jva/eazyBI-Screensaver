@@ -10,6 +10,7 @@ func disableOcclusionDetection(_ webView: WKWebView)
 class eazyBIScreensaverView: ScreenSaverView {
 
     private var webView: WKWebView?
+    private static let processPool = WKProcessPool()
 
     // MARK: - Lifecycle
 
@@ -29,6 +30,7 @@ class eazyBIScreensaverView: ScreenSaverView {
         guard webView == nil else { return }
 
         let config = WKWebViewConfiguration()
+        config.processPool = Self.processPool
         config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
 
         let wv = WKWebView(frame: bounds, configuration: config)
@@ -48,6 +50,9 @@ class eazyBIScreensaverView: ScreenSaverView {
 
     override func stopAnimation() {
         super.stopAnimation()
+        webView?.evaluateJavaScript("window.stopScreensaver && window.stopScreensaver()")
+        webView?.stopLoading()
+        webView?.load(URLRequest(url: URL(string: "about:blank")!))
         webView?.removeFromSuperview()
         webView = nil
     }

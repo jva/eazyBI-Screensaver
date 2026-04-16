@@ -305,19 +305,23 @@ const grids=Array.from({length:10},()=>new GridAxis());
 const labels=Array.from({length:20},()=>new DataLabel());
 const logos=Array.from({length:4},()=>new Logo());
 
+let _rafId = 0;
 let _prevT = 0;
-// Target frame time = 1000/120 ≈ 8.33ms (120 fps, ProMotion).
-// dt = 1.0 at 120 fps, ~2.0 at 60 fps, so speed stays constant.
+const _TARGET_FPS = 30;
+const _FRAME_INTERVAL = 1000 / _TARGET_FPS;
+// dt = 1.0 at 120 fps — velocities are tuned to this scale.
 const _BASE = 1000 / 120;
 
 function frame(now){
+  _rafId = requestAnimationFrame(frame);
   if (!now) now = performance.now();
-  const dt = _prevT ? Math.min((now - _prevT) / _BASE, 4) : 1;
-  _prevT = now;
+  const elapsed = now - _prevT;
+  if (elapsed < _FRAME_INTERVAL) return;
+  const dt = _prevT ? Math.min(elapsed / _BASE, 4) : 1;
+  _prevT = now - (elapsed % _FRAME_INTERVAL);
 
   ctx.globalCompositeOperation='source-over';
-  const fadeAlpha = 1 - Math.pow(1 - 0.1, dt);
-  ctx.fillStyle=`rgba(11, 18, 40, ${fadeAlpha.toFixed(4)})`;
+  ctx.fillStyle=BG;
   ctx.fillRect(0,0,W,H);
   for(const g of grids){g.update(dt);g.draw();}
   for(const l of labels){l.update(dt);l.draw();}
@@ -326,12 +330,16 @@ function frame(now){
   for(const lo of logos){lo.update(dt);lo.draw();}
   for(const tr of trends){tr.update(dt);tr.draw();}
   t++;
-  requestAnimationFrame(frame);
 }
+
+window.stopScreensaver = function() {
+  cancelAnimationFrame(_rafId);
+  _rafId = 0;
+};
 
 ctx.fillStyle=BG;
 ctx.fillRect(0,0,W,H);
-frame();
+_rafId = requestAnimationFrame(frame);
 </script>
 </body>
 </html>
